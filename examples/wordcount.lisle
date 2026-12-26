@@ -1,0 +1,32 @@
+-- wordcount.lisle — a wc-style text program.
+--
+-- The whole computation is a pair of folds: one over the characters
+-- counting bytes and words, one over the lines counting lines.  Every
+-- "decision" is a pick; the fold state is a record.
+
+fn isSpaceCh(c) =
+  pick(c == " ", true, pick(c == "\t", true, pick(c == "\n", true,
+  pick(c == "\r", true, false))))
+
+fn countChars(state, c) =
+  let isSpace = isSpaceCh(c)
+  in {state |
+       bytes = state.bytes + len(utf8Bytes(c)),
+       newlines = state.newlines + pick(c == "\n", 1, 0),
+       words = state.words + pick(not state.inWord and not isSpace, 1, 0),
+       inWord = not isSpace}
+
+fn countText(s) =
+  let start = {bytes = 0, words = 0, newlines = 0, inWord = false}
+  in fold(countChars, start, chars(s))
+
+fn report(counts) =
+  padStart(intToStr(counts.newlines), 8, " ")
+  + padStart(intToStr(counts.words), 8, " ")
+  + padStart(intToStr(counts.bytes), 8, " ")
+
+main =
+  let textR = io.readStdin()
+  in io.bind(textR, fn(r) =>
+       io.print(report(pick(r.ok, countText(r.value),
+                            {newlines = 0, words = 0, bytes = 0}))))

@@ -1,0 +1,2 @@
+-- hello.lisle — the smallest Lisle program.
+main = io.print("Hello, World!")

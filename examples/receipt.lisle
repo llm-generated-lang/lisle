@@ -1,0 +1,44 @@
+-- receipt.lisle — a program over structured data: a small shop receipt.
+--
+-- Records hold the data; folds compute the subtotal; picks render each
+-- column; sortBy orders the rows by name.  Money is integer cents, so
+-- all arithmetic is exact.
+
+let taxRate = 825  -- 8.25%, in thousandths
+
+let cart = [
+  {name = "flour 1kg",   price = 199, qty = 2},
+  {name = "butter",      price = 349, qty = 1},
+  {name = "eggs x6",     price = 259, qty = 2},
+  {name = "sugar 500g",  price = 149, qty = 3}
+]
+
+fn lineTotal(item) = item.price * item.qty
+
+fn pad2(s) = pick(len(s) >= 2, s, "0" + s)
+
+fn money(p) =
+  let neg = p < 0
+  let a = pick(neg, -p, p)
+  in pick(neg, "-", "") + intToStr(div(a, 100)) + "." + pad2(intToStr(mod(a, 100)))
+
+fn renderLine(item) =
+  padEnd(item.name, 14, " ") + padStart(intToStr(item.qty), 3, " ") + " x "
+  + padStart(money(item.price), 8, " ") + " = "
+  + padStart(money(lineTotal(item)), 9, " ")
+
+let orderedCart = sortBy(cart, fn(item) => item.name)
+
+main =
+  let lines = map(renderLine, orderedCart)
+  let subtotal = fold(fn(acc, item) => acc + lineTotal(item), 0, cart)
+  let tax = div(subtotal * taxRate, 1000)
+  let total = subtotal + tax
+  let paid = 3000
+  in io.write(join(lines, "\n") + "\n")
+  >> io.write("----------------------------\n")
+  >> io.write("subtotal      " + padStart(money(subtotal), 12, " ") + "\n")
+  >> io.write("tax 8.25%     " + padStart(money(tax), 12, " ") + "\n")
+  >> io.write("total         " + padStart(money(total), 12, " ") + "\n")
+  >> io.write("paid          " + padStart(money(paid), 12, " ") + "\n")
+  >> io.write("change        " + padStart(money(paid - total), 12, " ") + "\n")

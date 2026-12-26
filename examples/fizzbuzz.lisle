@@ -1,0 +1,14 @@
+-- fizzbuzz.lisle — iteration (fold over range) and selection (pick chains),
+-- end to end.  No ifs, no loops: the fold drives the repetition, the picks
+-- choose the label, and both arms of every pick are computed.
+
+fn label(n) =
+  pick(mod(n, 15) == 0, "FizzBuzz",
+  pick(mod(n, 3) == 0, "Fizz",
+  pick(mod(n, 5) == 0, "Buzz", intToStr(n))))
+
+fn joinLines(strs) = join(strs, "\n")
+
+main =
+  let labels = map(label, range(1, 101))
+  in io.print(joinLines(labels))
