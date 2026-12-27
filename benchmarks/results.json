@@ -1,0 +1,82 @@
+[
+ {
+  "task": "binary-trees",
+  "check_exit": 0,
+  "check_head": "stretch tree of depth 11\t check: -1 | 2048\t trees of depth 4\t ",
+  "t_lisle": 2.18,
+  "t_py": 0.1,
+  "ratio": 22.1
+ },
+ {
+  "task": "fannkuch-redux",
+  "check_exit": 0,
+  "check_head": "228 | Pfannkuchen(7) = 16 | ",
+  "t_lisle": 1.76,
+  "t_py": 0.05,
+  "ratio": 35.9
+ },
+ {
+  "task": "fasta",
+  "check_exit": 0,
+  "check_head": ">ONE Homo sapiens alu | GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACT",
+  "t_lisle": 0.09,
+  "t_py": 0.02,
+  "ratio": 6.1
+ },
+ {
+  "task": "k-nucleotide",
+  "check_exit": 0,
+  "check_head": "G 27.692 | C 24.615 | A 24.396 | T 23.297 |  | GG 7.709 | GC 7.489 | CG 7.",
+  "t_lisle": 0.05,
+  "t_py": 0.01,
+  "ratio": 4.8
+ },
+ {
+  "task": "mandelbrot",
+  "check_exit": 0,
+  "check_head": "P1 | 64 64 | 000000000000000000000000000000000000000000000000100",
+  "t_lisle": 1.99,
+  "t_py": 0.04,
+  "ratio": 44.7
+ },
+ {
+  "task": "n-body",
+  "check_exit": 0,
+  "check_head": "-0.169075164 | -0.169087605 | ",
+  "t_lisle": 0.8,
+  "t_py": 0.04,
+  "ratio": 18.3
+ },
+ {
+  "task": "pidigits",
+  "check_exit": 0,
+  "check_head": "3141592653\t:10 | 5897932384\t:20 | 6264338327\t:30 | 9502884197\t:40 | ",
+  "t_lisle": 0.06,
+  "t_py": 0.01,
+  "ratio": 4.7
+ },
+ {
+  "task": "regex-redux",
+  "check_exit": 0,
+  "check_head": "agggtaaa|tttaccct 2 | [cgt]gggtaaa|tttaccc[acg] 0 | a[act]ggtaaa",
+  "t_lisle": 0.36,
+  "t_py": 0.02,
+  "ratio": 23.0
+ },
+ {
+  "task": "reverse-complement",
+  "check_exit": 0,
+  "check_head": ">SEQ.1 sample one IUB codes | CCCGTAGATCTTCTCCACCATGAGGGCGAATA",
+  "t_lisle": 0.04,
+  "t_py": 0.01,
+  "ratio": 2.6
+ },
+ {
+  "task": "spectral-norm",
+  "check_exit": 0,
+  "check_head": "1.274219991 | ",
+  "t_lisle": 10.75,
+  "t_py": 0.35,
+  "ratio": 30.4
+ }
+]
