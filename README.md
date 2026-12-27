@@ -361,7 +361,19 @@ IR.
 
 ---
 
-## 10. Repository layout
+## 10. Benchmarks
+
+Ten CLBG tasks live in `benchmarks/`, each verified byte-for-byte
+against an independent Python reference of the same algorithm
+(`check_5a.sh`, `check_5b.sh` — 22 checks, all passing). Notable
+ports: binary-trees is array-encoded (no recursion), regex-redux
+carries an in-language NFA regex engine, pidigits runs Gibbons'
+spigot on native bigints. `run_bench.py` executes all ten in a
+parallel worker pool and times them against CPython on the same
+machine — results in `benchmarks/README.md` (interpreter overhead
+typically 5–45× vs CPython; correctness first).
+
+## 11. Repository layout
 
 ```
 bin/lisle              executable launcher
@@ -384,6 +396,6 @@ through the `lisle` CLI. Run everything with `./run_tests.sh`.
 
 ---
 
-## 11. License
+## 12. License
 
 MIT — see `LICENSE`.

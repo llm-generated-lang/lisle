@@ -73,6 +73,28 @@ deliberately boring: no optimizations, one-to-one with the source
 tree. Throstle's fixed point (compiling itself) is the proof that the
 surface language is fully captured by the IR layer.
 
+## Implementation notes (post-bootstrap)
+
+Throstle (the self-hosting compiler) validates every design decision
+above at scale: its lexer is a fold with one pending-character slot;
+its parser is a shunting-yard fold emitting a flat arena (children at
+lower indices than parents, so the checker and the emitter are single
+forward folds); its checker is one fold with a scope stack; its
+emitter is one fold building each node's JSON from its children's.
+The parser carries the frame layout (`defstart`/`scope+`/`bind`
+markers with slots), so the emitted IR is self-contained and the VM
+never touches the reference parser.
+
+Two recurring implementation lessons, both consequences of eager
+`pick`: (1) every arm must be *total* — guarded reads go through
+`get(x, "f", dflt)` and Result records carry all their fields;
+(2) state-changing work cannot hide in an arm of a dispatch pick —
+helpers that transform state must be selected, not merely evaluated,
+which is why the parser's closers are selected via `frameToken` before
+the arms run. The invocation-graph check flagged every accidental
+recursion in the compiler's own source during development — the
+toolchain polices itself.
+
 ## Known limits
 
 * The checker's used-lambda analysis is precise for the function
