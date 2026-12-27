@@ -1,0 +1,64 @@
+-- pidigits.lisle — Computer Language Benchmarks Game.
+--
+-- Gibbons' unbounded spigot for the digits of pi ("Unbounded Spigot
+-- Algorithms for the Digits of Pi", Amer. Math. Monthly 113(4) 2006 —
+-- the streaming algorithm the task description points at, extract(3)
+-- and extract(4)), run on Lisle's native arbitrary-precision ints:
+--
+--   g(q,r,t,k,n,l) = if 4*q+r-t < n*t   -- digit n is safe: floor of the
+--                                     -- image of both endpoints 3 and 4
+--     then n : g(10*q, 10*(r-n*t), t, k, (10*(3*q+r)) div t - 10*n, l)
+--     else g(q*k, (2*q+r)*l, t*l, k+1, (q*(7*k+2)+r*l) div (t*l), l+2)
+--
+-- from state (1,0,1,1,3,3); div is floor division.  The digit/consume
+-- choice is one foldUntil over a generous fixed step bound (each digit
+-- needs about log2(10) ~ 3.4 consumes), stopping once `want` digits are
+-- out.  Output: 10 digits per line, padded to width 10 with spaces,
+-- then "\t:<digits printed so far>".
+
+fn emitState(st) =
+  {q = 10 * st.q,
+   r = 10 * (st.r - st.n * st.t),
+   t = st.t,
+   k = st.k,
+   n = div(10 * (3 * st.q + st.r), st.t) - 10 * st.n,
+   l = st.l,
+   digits = st.digits + [st.n],
+   want = st.want}
+
+fn consumeState(st) =
+  {q = st.q * st.k,
+   r = (2 * st.q + st.r) * st.l,
+   t = st.t * st.l,
+   k = st.k + 1,
+   n = div(st.q * (7 * st.k + 2) + st.r * st.l, st.t * st.l),
+   l = st.l + 2,
+   digits = st.digits,
+   want = st.want}
+
+fn spigotStep(st, _) =
+  pick(len(st.digits) >= st.want,
+       {stop = true, value = st},
+       pick(4 * st.q + st.r - st.t < st.n * st.t,
+            {stop = false, value = emitState(st)},
+            {stop = false, value = consumeState(st)}))
+
+fn piDigits(want) =
+  foldUntil(spigotStep,
+            {q = 1, r = 0, t = 1, k = 1, n = 3, l = 3,
+             digits = [], want = max(0, want)},
+            range(0, 64 + 40 * max(0, want))).digits
+
+fn digitLine(digits, j) =
+  let grp = join(map(intToStr, slice(digits, j * 10, j * 10 + 10)), "")
+  in padEnd(grp, 10, " ") + "\t:" + intToStr(j * 10 + len(grp))
+
+fn render(digits) =
+  let nchunks = div(len(digits) + 9, 10)
+  in join(mapI(fn(_, j) => digitLine(digits, j), range(0, nchunks)), "\n")
+
+main =
+  let n = unwrapOr(strToInt(atOr(io.args, 0, "20")), 20)
+  let digits = piDigits(n)
+  let out = render(digits)
+  in io.write(out + pick(len(digits) == 0, "", "\n"))

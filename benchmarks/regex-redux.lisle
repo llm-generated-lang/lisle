@@ -1,0 +1,163 @@
+-- regex-redux.lisle — Computer Language Benchmarks Game.
+--
+-- Reads FASTA from stdin, records the input length, strips the sequence
+-- descriptions (lines starting with ">") and all newlines, counts the
+-- nine official DNA 8-mer / reverse-complement patterns, applies the
+-- five official replacement patterns one at a time in order, and prints
+-- the three lengths:
+--
+--   agggtaaa|tttaccct 0
+--   ... (9 count lines)
+--   <blank>
+--   <input length>
+--   <stripped length>
+--   <replaced length>
+--
+-- Counting and the three fixed-width replacements run on a small regex
+-- engine written here: patterns are alternations of atoms, an atom is a
+-- literal character or a [...] character class, matching is a fold over
+-- the atoms with the text position as state, and matches are counted
+-- non-overlapping left-to-right (all alternatives of an official pattern
+-- have the same width, so the scan step is that width).  The two
+-- variable-width replacement patterns, <[^>]*> and \|[^|][^|]*\|, get
+-- dedicated folds with the same leftmost-match semantics.
+
+-- ---------------------------------------------------------------- patterns
+
+let countPatterns = [
+  "agggtaaa|tttaccct",
+  "[cgt]gggtaaa|tttaccc[acg]",
+  "a[act]ggtaaa|tttacc[agt]t",
+  "ag[act]gtaaa|tttac[agt]ct",
+  "agg[act]taaa|ttta[agt]cct",
+  "aggg[acg]aaa|ttt[cgt]ccct",
+  "agggt[cgt]aa|tt[acg]accct",
+  "agggta[cgt]a|t[acg]taccct",
+  "agggtaa[cgt]|[acg]ttaccct"]
+
+-- ------------------------------------------------------------------ parser
+-- An atom is {kind = 0, ch = c} (literal) or {kind = 1, neg = b, chars = s}
+-- (character class; matches any c in s, or any c NOT in s when neg).
+
+fn parseAlt(alt) =
+  foldUntil(fn(st, _) =>
+       pick(st.i >= len(alt),
+            {stop = true, value = st},
+            pick(atOr(alt, st.i, "") == "[",
+                 let rel = indexOf(sub(alt, st.i + 1, len(alt)), "]")
+                 let j = unwrapOr(rel, len(alt) - st.i)
+                 let body = sub(alt, st.i + 1, st.i + 1 + j)
+                 let neg = startsWith(body, "^")
+                 let cls = pick(neg, sub(body, 1, len(body)), body)
+                 in {stop = false,
+                     value = {i = st.i + j + 2,
+                              atoms = st.atoms
+                                      + [{kind = 1, ch = "", neg = neg, chars = cls}]}},
+                 {stop = false,
+                  value = {i = st.i + 1,
+                           atoms = st.atoms
+                                   + [{kind = 0, ch = atOr(alt, st.i, ""),
+                                       neg = false, chars = ""}]}})),
+     {i = 0, atoms = []},
+     range(0, len(alt))).atoms
+
+fn altsOf(pat) = map(parseAlt, split(pat, "|"))
+
+-- ----------------------------------------------------------------- matcher
+
+fn atomMatches(atom, c) =
+  pick(atom.kind == 1,
+       pick(atom.neg, not elem(c, atom.chars), elem(c, atom.chars)),
+       c == atom.ch)
+
+-- Do the atoms match the text starting exactly at pos?
+fn matchAlt(atoms, seq, pos) =
+  fold(fn(st, atom) =>
+         let c = atOr(seq, st.p, "")
+         let m = atomMatches(atom, c)
+         in pick(st.ok and m, {p = st.p + 1, ok = true}, {p = st.p, ok = false}),
+       {p = pos, ok = true},
+       atoms).ok
+
+fn matchAt(alts, seq, pos) = any(alts, fn(atoms) => matchAlt(atoms, seq, pos))
+
+-- Count non-overlapping matches, scanning left to right (all alternatives
+-- share the same width w, so a match advances the cursor by w).
+fn countPattern(alts, w, seq) =
+  fold(fn(st, idx) =>
+         pick(idx < st.i, st,
+              pick(matchAt(alts, seq, idx),
+                   {i = st.i + w, count = st.count + 1},
+                   {i = st.i + 1, count = st.count})),
+       {i = 0, count = 0},
+       range(0, len(seq))).count
+
+-- Replace non-overlapping matches of a fixed-width pattern.
+fn replacePattern(alts, w, rep, seq) =
+  fold(fn(st, idx) =>
+         pick(idx < st.i, st,
+              pick(matchAt(alts, seq, idx),
+                   {i = st.i + w, out = st.out + rep},
+                   {i = st.i + 1, out = st.out + atOr(seq, idx, "")})),
+       {i = 0, out = ""},
+       range(0, len(seq))).out
+
+-- ------------------------------------------------ fixed-width replacements
+
+fn replaceIub3(seq) =
+  let s1 = replacePattern(altsOf("tHa[Nt]"), 4, "<4>", seq)
+  let s2 = replacePattern(altsOf("aND|caN|Ha[DS]|WaS"), 3, "<3>", s1)
+  let s3 = replacePattern(altsOf("a[NSt]|BY"), 2, "<2>", s2)
+  in s3
+
+-- <[^>]*>  ->  "|": a '<' up to and including the next '>' (regex `[^>]`
+-- cannot cross a '>', so greediness never changes the extent).
+fn replaceTag(seq) =
+  fold(fn(st, idx) =>
+         pick(idx < st.i, st,
+              pick(atOr(seq, idx, "") == "<",
+                   let rel = indexOf(sub(seq, idx + 1, len(seq)), ">")
+                   in pick(isOk(rel),
+                           {i = idx + 2 + unwrapOr(rel, 0), out = st.out + "|"},
+                           {i = idx + 1, out = st.out + "<"}),
+                   {i = idx + 1, out = st.out + atOr(seq, idx, "")})),
+       {i = 0, out = ""},
+       range(0, len(seq))).out
+
+-- \|[^|][^|]*\|  ->  "-": a '|', at least one non-'|' char, then anything
+-- that is not '|', closed by the next '|'.  A '|' followed directly by
+-- another '|' starts no match here; the scan just moves on by one.
+fn replaceBars(seq) =
+  fold(fn(st, idx) =>
+         pick(idx < st.i, st,
+              pick(atOr(seq, idx, "") == "|",
+                   let rel = indexOf(sub(seq, idx + 1, len(seq)), "|")
+                   in pick(isOk(rel) and unwrapOr(rel, 0) >= 1,
+                           {i = idx + 2 + unwrapOr(rel, 0), out = st.out + "-"},
+                           {i = idx + 1, out = st.out + "|"}),
+                   {i = idx + 1, out = st.out + atOr(seq, idx, "")})),
+       {i = 0, out = ""},
+       range(0, len(seq))).out
+
+-- -------------------------------------------------------------------- main
+
+fn stripFasta(text) =
+  join(filter(fn(line) => not startsWith(line, ">"), splitLines(text)), "")
+
+fn countOne(seq, pat) =
+  let alts = altsOf(pat)
+  in countPattern(alts, len(atOr(alts, 0, [])), seq)
+
+fn reduxOutput(text) =
+  let ilen = len(text)
+  let seq = stripFasta(text)
+  let countLines = map(fn(p) => p + " " + intToStr(countOne(seq, p)), countPatterns)
+  let final = replaceBars(replaceTag(replaceIub3(seq)))
+  let outLines = countLines
+      + ["", intToStr(ilen), intToStr(len(seq)), intToStr(len(final))]
+  in join(outLines, "\n")
+
+main =
+  io.bind(io.readStdin(), fn(r) =>
+       let text = unwrapOr(r, "")
+       in io.print(reduxOutput(text)))
