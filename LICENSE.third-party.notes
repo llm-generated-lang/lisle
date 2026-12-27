@@ -1,0 +1,11 @@
+Third-party notices
+===================
+
+The benchmark tasks in benchmarks/ are ports of The Computer Language
+Benchmarks Game programs (benchmarksgame-team.pages.debian.net), which
+are licensed under their original terms (mostly BSD-3 or GPL variants;
+each port here is an independent implementation of the published task
+SPECIFICATION and output format, not a derivative of any specific
+entry's code). The ban-header concept referenced in project history
+(banned.h) is from Git (GPL-2.0); this repository contains no C code
+and does not include that header.
