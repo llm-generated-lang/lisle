@@ -1,0 +1,62 @@
+-- binary-trees.lisle — Computer Language Benchmarks Game (item/check form).
+--
+-- There is no recursion in Lisle, so every perfect tree is ARRAY-ENCODED:
+-- a tree of depth d is a flat list of 2^(d+1)-1 node values in level
+-- order, where the node holding v has children 2*v-1 (left) and 2*v
+-- (right).  The official check walks the tree summing item values, + down
+-- every left edge and - down every right edge — as an array fold, the
+-- node at level-k position j carries sign (-1)^popcount(j).  That sign
+-- table is precomputed once per depth (level k+1 doubles level k as
+-- [s, -s]) and folded against the values with zip.
+--
+-- The run: a stretch tree of depth maxDepth+1 (item 0), then for depths
+-- 4..maxDepth step 2 the official 2^(maxDepth-d+4) tree pairs with items
+-- +i and -i, then the long-lived tree of depth maxDepth (item 0):
+--
+--   stretch tree of depth 11	 check: -1
+--   2048	 trees of depth 4	 check: -2048
+--   ...
+--   long lived tree of depth 10	 check: -1
+
+fn growValues(lvl) = concat(map(fn(v) => [2 * v - 1, 2 * v], lvl))
+
+fn treeValues(item, depth) =
+  fold(fn(st, _) =>
+         let nxt = growValues(st.level)
+         in {level = nxt, flat = st.flat + nxt},
+       {level = [item], flat = [item]},
+       range(0, depth)).flat
+
+fn growSigns(lvl) = concat(map(fn(s) => [s, 0 - s], lvl))
+
+fn signTable(depth) =
+  fold(fn(st, _) =>
+         let nxt = growSigns(st.level)
+         in {level = nxt, flat = st.flat + nxt},
+       {level = [1], flat = [1]},
+       range(0, depth)).flat
+
+fn signedCheck(vals, signs) = fold(fn(a, p) => a + p[0] * p[1], 0, zip(vals, signs))
+
+fn treeCheck(item, depth, signs) = signedCheck(treeValues(item, depth), signs)
+
+fn midLine(maxDepth, d) =
+  let iterations = pow(2, maxDepth - d + 4)
+  let signs = signTable(d)
+  let total = fold(fn(acc, i) => acc + treeCheck(i + 1, d, signs)
+                                     + treeCheck(0 - (i + 1), d, signs),
+                   0, range(0, iterations))
+  in intToStr(2 * iterations) + "\t trees of depth " + intToStr(d)
+     + "\t check: " + intToStr(total)
+
+main =
+  let n = unwrapOr(strToInt(atOr(io.args, 0, "10")), 10)
+  let maxDepth = max(6, n)
+  let depths = filter(fn(d) => mod(d, 2) == 0, range(4, maxDepth + 1))
+  let stretch = treeCheck(0, maxDepth + 1, signTable(maxDepth + 1))
+  let lines = ["stretch tree of depth " + intToStr(maxDepth + 1)
+               + "\t check: " + intToStr(stretch)]
+      + map(fn(d) => midLine(maxDepth, d), depths)
+      + ["long lived tree of depth " + intToStr(maxDepth) + "\t check: "
+         + intToStr(treeCheck(0, maxDepth, signTable(maxDepth)))]
+  in io.print(join(lines, "\n"))

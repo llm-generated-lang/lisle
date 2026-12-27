@@ -1,0 +1,63 @@
+-- k-nucleotide.lisle — Computer Language Benchmarks Game.
+--
+-- Reads FASTA from stdin, keeps the sequence lines after the ">THREE..."
+-- header (upper-cased, up to the next header), then counts every k-mer at
+-- every offset (overlapping) for the official frame lengths.  A fold
+-- bumps keys in a record-as-table (recSet/get); percentages are printed
+-- for the 1- and 2-mer frames sorted by descending count then ascending
+-- sequence, then the counts of the five specific sequences:
+--
+--   A 30.295
+--   ...
+--   <blank>
+--   AA 9.177
+--   ...
+--   <blank>
+--   4	GGT
+--   2	GGTA
+--   ...
+
+fn bump(table, key) = recSet(table, key, get(table, key, 0) + 1)
+
+fn countFrame(seq, k) =
+  fold(fn(table, i) => bump(table, sub(seq, i, i + k)),
+       {}, range(0, max(0, len(seq) - k + 1)))
+
+fn takeSection(st, line) =
+  pick(st.mode == 0,
+       pick(startsWith(line, ">THREE"), {mode = 1, parts = st.parts}, st),
+       pick(st.mode == 1,
+            pick(startsWith(line, ">"), {mode = 2, parts = st.parts},
+                 {mode = 1, parts = st.parts + [upper(line)]}),
+            st))
+
+fn extractThree(text) =
+  fold(takeSection, {mode = 0, parts = []}, splitLines(text)).parts
+
+fn pctLines(table, cands) =
+  let items = filter(fn(p) => p[1] > 0, map(fn(c) => [c, get(table, c, 0)], cands))
+  let ordered = sortBy(items, fn(p) => [0 - p[1], p[0]])
+  let total = sum(map(fn(p) => p[1], ordered))
+  in map(fn(p) => p[0] + " " + fixed(100.0 * p[1] / total, 3), ordered)
+
+let bases = ["A", "C", "G", "T"]
+
+let queries = ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"]
+
+fn countLine(seq, q) =
+  intToStr(get(countFrame(seq, len(q)), q, 0)) + "\t" + q
+
+fn knucOutput(text) =
+  let seq = join(extractThree(text), "")
+  let dinucs = concat(map(fn(a) => map(fn(b) => a + b, bases), bases))
+  let lines = pctLines(countFrame(seq, 1), bases)
+      + [""]
+      + pctLines(countFrame(seq, 2), dinucs)
+      + [""]
+      + map(fn(q) => countLine(seq, q), queries)
+  in join(lines, "\n")
+
+main =
+  io.bind(io.readStdin(), fn(r) =>
+       let text = unwrapOr(r, "")
+       in io.print(knucOutput(text)))

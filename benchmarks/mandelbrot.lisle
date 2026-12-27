@@ -1,0 +1,89 @@
+-- mandelbrot.lisle — The Computer Language Benchmarks Game
+--
+-- Render the Mandelbrot set for the official coordinates — the square
+-- [-1.5-i, 0.5+i], i.e. Cr = 2.0·x/N − 1.5, Ci = 2.0·y/N − 1.0 on an
+-- N×N bitmap, 50 iterations of
+--     Zi = 2.0·Zr·Zi + Ci ;  Zr = Tr − Ti + Cr ;  Tr = Zr² ;  Ti = Zi²
+-- with escape when Tr+Ti > 4.0 (the limit 2.0 squared); a pixel is set
+-- (bit 1, black) when it stays inside.
+--
+-- OUTPUT MODES (read this before piping):
+-- The official format is binary PBM (P4): header "P4\n<N> <N>\n" then
+-- ceil(N/8) bytes per row, most-significant bit first, rows padded
+-- with 0 bits.  Raw bytes cannot round-trip through io.print, which
+-- encodes strings as UTF-8 — so binary P4 output is written to the
+-- FILE named by the second program argument (via io.writeBytes), and
+-- with no second argument the program prints an ASCII PBM (P1)
+-- rendering to stdout instead: the "P1\n<N> <N>\n" header and one line
+-- of '0'/'1' characters per row ('1' = inside the set, same bit
+-- meaning as P4).
+--
+-- Usage: lisle run mandelbrot.lisle -- [N] [FILE]
+--   N defaults to 100; official format check N=200, official
+--   performance size N=16000.
+--   lisle run mandelbrot.lisle -- 200 out.pbm   -> binary P4 file
+--   lisle run mandelbrot.lisle -- 200           -> ASCII P1 on stdout
+--
+-- Lisle shape: the escape iteration is a foldUntil over 50 slots that
+-- stops early; the pixel grid is one map over rows of one map over
+-- columns; row bytes and the P1 text are two more maps over the grid.
+
+-- true when the pixel stays within the limit for all 50 iterations.
+-- The foldUntil stops early exactly when the reference C loop's guard
+-- Tr+Ti <= limit² fails; `inside` is computed from the final Tr and Ti,
+-- so an early stop yields false and a full 50 iterations yields the
+-- final comparison, matching the official bit rule.
+fn inSet(cr, ci) =
+  foldUntil(fn(st, _) =>
+    let zi = 2.0 * st.zr * st.zi + ci
+    let zr = st.tr - st.ti + cr
+    let tr = zr * zr
+    let ti = zi * zi
+    in {stop = tr + ti > 4.0,
+        value = {zr = zr, zi = zi, tr = tr, ti = ti,
+                 inside = tr + ti <= 4.0}},
+    {zr = 0.0, zi = 0.0, tr = 0.0, ti = 0.0, inside = true},
+    repeat(50, 0)).inside
+
+-- 1 when the pixel is in the set, else 0
+fn pixel(x, y, n) =
+  pick(inSet(2.0 * x / n - 1.5, 2.0 * y / n - 1.0), 1, 0)
+
+-- one row of the grid: N pixels as 0/1 ints
+fn gridRow(y, n) =
+  map(fn(x) => pixel(x, y, n), range(0, n))
+
+-- the whole grid: N rows
+fn grid(n) =
+  map(fn(y) => gridRow(y, n), range(0, n))
+
+-- pack one row into ceil(N/8) bytes (MSB first, zero-padded)
+fn rowBytes(row) =
+  map(fn(b) =>
+    let lo = b * 8
+    let hi = min(lo + 8, len(row))
+    let acc = fold(fn(a, x) => a * 2 + at(row, x), 0, range(lo, hi))
+    in pick(hi - lo == 8, acc, acc * pow(2, 8 - (hi - lo))),
+    range(0, div(len(row) + 7, 8)))
+
+-- one P1 text row: '0'/'1' characters
+fn rowText(row) =
+  join(map(fn(b) => pick(b == 1, "1", "0"), row), "")
+
+fn optInt(dflt) =
+  unwrapOr(strToInt(atOr(io.args, 0, "")), dflt)
+
+main =
+  let n = optInt(100)
+  let dims = intToStr(n) + " " + intToStr(n)
+  let g = grid(n)
+  let p4 = utf8Bytes("P4\n" + dims + "\n")
+    + concat(map(rowBytes, g))
+  let p1 = "P1\n" + dims + "\n"
+    + join(map(fn(row) => rowText(row) + "\n", g), "")
+  let path = atOr(io.args, 1, "")
+  in pick(len(io.args) > 1,
+          io.bind(io.writeBytes(path, p4, true), fn(r) =>
+            pick(r.ok, io.pure(()),
+                 io.eprint("writeBytes failed: " + r.error))),
+          io.write(p1))

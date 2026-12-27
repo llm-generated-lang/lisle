@@ -1,0 +1,74 @@
+-- fannkuch-redux.lisle — The Computer Language Benchmarks Game
+--
+-- Pfannkuchen (pancake flipping) over every permutation of 1..n in the
+-- standard "prefix rotation" order: rotate the first k+1 elements left
+-- so each element takes the (k+1)-th position and, for each rotation,
+-- generate the k! permutations of the first k elements (maintained with
+-- the reference's count[] array).  For each permutation count the flips
+-- (take the first element k, reverse the first k+1 elements, repeat
+-- until the first element is 1); checksum += (index even ? +flips :
+-- -flips); track the maximum.  Output, the official format: the
+-- checksum, then "Pfannkuchen(<n>) = <max flips>" (for N=7 the official
+-- published output is 228 then "Pfannkuchen(7) = 16").
+--
+-- Usage: lisle run fannkuch-redux.lisle -- [N]   (default N=7; official
+-- format check N=7, official performance size N=12).
+--
+-- Lisle shape: the n! permutations are one fold carrying {perm, counts,
+-- checksum, maxflips}; each flip loop is a foldUntil over a list of n·n
+-- slots (the bound is never reached — foldUntil stops as soon as the
+-- first element is 1); the prefix-rotation advance is a foldUntil over
+-- the count-array levels 1..n-1.
+
+fn factorial(n) =
+  fold(fn(acc, i) => acc * i, 1, range(2, n + 1))
+
+-- one flip: reverse the first k+1 elements of p, where k = p[0]
+fn flipped(p, k) =
+  rev(take(p, k + 1)) + drop(p, k + 1)
+
+-- flip-loop step: while the first element is not 0 (value 1), flip once
+-- and count that flip; when the first element is already 0 the loop is
+-- done and the count stands
+fn flipStep(st, _) =
+  let k = at(st.p, 0)
+  in pick(k == 0,
+          {stop = true, value = st},
+          {stop = false, value = {p = flipped(st.p, k),
+                                  flips = st.flips + 1}})
+
+-- flips needed to sort one permutation (values 0..n-1)
+fn countFlips(perm, n) =
+  foldUntil(flipStep, {p = perm, flips = 0}, repeat(n * n, 0)).flips
+
+-- prefix-rotation advance: rotate the first r+1 elements left, count
+-- down counts[r]; on carry reset counts[r] = r+1 and continue at r+1
+fn advStep(st, r) =
+  let first = at(st.perm, 0)
+  let rot = slice(st.perm, 1, r + 1) + [first] + drop(st.perm, r + 1)
+  let c = at(st.counts, r) - 1
+  in {stop = c > 0,
+      value = {perm = rot,
+               counts = setAt(st.counts, r, pick(c > 0, c, r + 1))}}
+
+fn optInt(dflt) =
+  unwrapOr(strToInt(atOr(io.args, 0, "")), dflt)
+
+main =
+  let n = optInt(7)
+  let total = factorial(n)
+  let st = fold(fn(acc, index) =>
+    let f = countFlips(acc.perm, n)
+    let signed = pick(mod(index, 2) == 0, f, -f)
+    let adv = foldUntil(advStep,
+                        {perm = acc.perm, counts = acc.counts, stop = false},
+                        range(1, n))
+    in {perm = adv.perm, counts = adv.counts,
+        checksum = acc.checksum + signed,
+        maxflips = max(acc.maxflips, f)},
+    {perm = range(0, n),
+     counts = map(fn(i) => i + 1, range(0, n)),
+     checksum = 0, maxflips = 0},
+    range(0, total))
+  in io.print(intToStr(st.checksum))
+  >> io.print("Pfannkuchen(" + intToStr(n) + ") = " + intToStr(st.maxflips))

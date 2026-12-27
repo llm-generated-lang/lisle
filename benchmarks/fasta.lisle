@@ -1,0 +1,90 @@
+-- fasta.lisle — The Computer Language Benchmarks Game
+--
+-- Generate and print the three official DNA sequences in FASTA format:
+--   ONE   "Homo sapiens alu"       2·N chars, the ALU sequence repeated
+--   TWO   "IUB ambiguity codes"    3·N chars, weighted random selection
+--   THREE "Homo sapiens frequency" 5·N chars, weighted random selection
+-- with the official naive linear congruential generator
+--   IM = 139968, IA = 3877, IC = 29573, Seed = 42
+--   Seed = (Seed · IA + IC) mod IM ;  Random(Max) = Max · Seed / IM
+-- (one shared seed across both random sequences), each nucleotide
+-- selected by linear search for the first character whose cumulative
+-- probability exceeds the random number.  Lines wrap at 60 characters.
+--
+-- Usage: lisle run fasta.lisle -- [N]   (default N=100; official format
+-- check N=1000, official performance size N=25000000).
+--
+-- Lisle shape: the seed stream of each random sequence is iterate over
+-- a finite count (dropping the initial seed); each nucleotide is a map
+-- from seed to character via findIndexOr over the cumulative table; the
+-- 60-character wrapping is a map over the line index with sub.
+
+let alu =
+  "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+
+let aluLen = len(alu)
+
+-- the two alphabets: [character, expected probability]
+let iub = [["a", 0.27], ["c", 0.12], ["g", 0.12], ["t", 0.27],
+           ["B", 0.02], ["D", 0.02], ["H", 0.02], ["K", 0.02],
+           ["M", 0.02], ["N", 0.02], ["R", 0.02], ["S", 0.02],
+           ["V", 0.02], ["W", 0.02], ["Y", 0.02]]
+
+let homo = [["a", 0.3029549426680], ["c", 0.1979883004921],
+            ["g", 0.1975473066391], ["t", 0.3015094502008]]
+
+-- cumulative probabilities, accumulated in the official order
+fn cumulative(table) =
+  fold(fn(acc, entry) =>
+    let c = acc.p + at(entry, 1)
+    in {p = c, out = append(acc.out, [[at(entry, 0), c]])},
+    {p = 0.0, out = []}, table).out
+
+let im = 139968
+let ia = 3877
+let ic = 29573
+
+-- the shared seed stream: 8·N draws (3·N for TWO + 5·N for THREE), the
+-- single LCG state continuing across both random sequences as in the
+-- official program.  (Seed 42 itself is never used as a random number —
+-- the first call updates the seed first.)
+fn seeds(count) =
+  drop(iterate(count + 1, 42, fn(s) => mod(s * ia + ic, im)), 1)
+
+-- first character whose cumulative probability exceeds r
+-- (official linear search; the fallback to the last entry never fires
+-- because every random number is < 1.0)
+fn pickChar(cum, r) =
+  at(at(cum, findIndexOr(cum, fn(entry) => at(entry, 1) > r,
+                         len(cum) - 1)), 0)
+
+-- a random sequence drawn from an already generated seed slice
+fn randomSeq(cum, seedSlice) =
+  join(map(fn(s) => pickChar(cum, 1.0 * s / im), seedSlice), "")
+
+-- repeat the ALU sequence cyclically for `count` characters,
+-- one 60-char line (shorter last line) at a time
+fn repeatSeq(count) =
+  join(map(fn(k) =>
+    let start = mod(k * 60, aluLen)
+    in sub(alu + alu, start, start + min(60, count - k * 60)) + "\n",
+    range(0, div(count + 59, 60))), "")
+
+-- wrap an already generated sequence into 60-character lines
+fn wrap60(s) =
+  join(map(fn(k) => sub(s, k * 60, k * 60 + 60) + "\n",
+           range(0, div(len(s) + 59, 60))), "")
+
+fn optInt(dflt) =
+  unwrapOr(strToInt(atOr(io.args, 0, "")), dflt)
+
+main =
+  let n = optInt(100)
+  let stream = seeds(n * 8)
+  in io.write(
+    ">ONE Homo sapiens alu\n"
+    + repeatSeq(n * 2)
+    + ">TWO IUB ambiguity codes\n"
+    + wrap60(randomSeq(cumulative(iub), take(stream, n * 3)))
+    + ">THREE Homo sapiens frequency\n"
+    + wrap60(randomSeq(cumulative(homo), drop(stream, n * 3))))

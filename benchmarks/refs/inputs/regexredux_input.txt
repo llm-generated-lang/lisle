@@ -1,0 +1,9 @@
+>seq.0 Homo sample one
+agggtaaCgcccttaccctagggtaaagggttaaacgtttaccc[acg]tHaNttHatca
+NDaNDHaDSWaS<note x=1>|ab|cd|ef|aBYtAm<cgt>gggtaaatagaNDtHaN
+t<tag><>agg[act]taaa|ttta[agt]cctagggta[cgt]a|t[acg]tacccttH
+aNtaTBYcaN
+>seq.1 Homo sample two
+agggt[cgt]aa|tt[acg]accctWaSaTBYaNGAGTTAGCTCCGCGAAGCAATCCCTC
+CGGACCTTACAGAAGAACACGTTTCAATACAAGTGAGCGCATTGAGGCACAGTAtttacc
+ctagggtaaGgggtaa[cgt]t|q|aNDHaD|z|9<tHa[Nt]>>tail<

@@ -1,0 +1,49 @@
+-- spectral-norm.lisle — The Computer Language Benchmarks Game
+--
+-- Approximate the spectral norm of the implicitly defined infinite matrix
+-- A(i, j) = 1.0 / ((i+j)*(i+j+1)/2 + i+1)  (the /2 is integer division,
+-- as in the official reference C program) with the power method on A'A:
+-- u starts as all ones, and ten times we compute v = A'A·u; u = A'A·v;
+-- the printed result is the von Neumann eigenvalue sqrt(<u,v>/<v,v>)
+-- with 9 decimal digits.  This is exactly the official algorithm
+-- (spectralnorm.c by Sebastien Loisel); the official published output
+-- for N=100 is 1.274219991.
+--
+-- Usage: lisle run spectral-norm.lisle -- [N]     (default N=100;
+-- official format check N=100, official performance size N=5500).
+--
+-- Lisle shape: every matrix-vector product is a map over the row index
+-- whose each element is a fold over the column index — no loops, no
+-- recursion; the ten power-method rounds are one fold carrying {u, v}.
+
+fn a(i, j) = 1.0 / (div((i + j) * (i + j + 1), 2) + i + 1)
+
+-- row i of A·u  (sum over j of A(i, j) * u[j])
+fn avRow(i, u) =
+  fold(fn(acc, j) => acc + a(i, j) * at(u, j), 0.0, range(0, len(u)))
+
+-- row i of Aᵀ·u  (sum over j of A(j, i) * u[j])
+fn atvRow(i, u) =
+  fold(fn(acc, j) => acc + a(j, i) * at(u, j), 0.0, range(0, len(u)))
+
+-- AᵀA·u, through the intermediate the reference calls v
+fn ata(u) =
+  let t = map(fn(i) => avRow(i, u), range(0, len(u)))
+  in map(fn(i) => atvRow(i, t), range(0, len(t)))
+
+-- one power-method round, in the reference's order:
+-- v := A'A·u (first), then u := A'A·v
+fn powerRound(st, _) =
+  let v1 = ata(st.u)
+  in {u = ata(v1), v = v1}
+
+-- first program argument, or the default when absent / not an integer
+fn optInt(dflt) =
+  unwrapOr(strToInt(atOr(io.args, 0, "")), dflt)
+
+main =
+  let n = optInt(100)
+  let st = fold(powerRound, {u = map(fn(i) => 1.0, range(0, n)), v = map(fn(i) => 1.0, range(0, n))}, range(0, 10))
+  let vBv = fold(fn(acc, i) => acc + at(st.u, i) * at(st.v, i), 0.0, range(0, n))
+  let vv = fold(fn(acc, i) => acc + at(st.v, i) * at(st.v, i), 0.0, range(0, n))
+  in io.print(fixed(sqrt(vBv / vv), 9))
