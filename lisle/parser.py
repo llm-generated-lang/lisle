@@ -179,6 +179,7 @@ class Parser:
     def parse_let_expr(self):
         start = self.next()  # 'let'
         bindings = [self.parse_binding()]
+        body = None
         while True:
             tok = self.peek()
             if tok.kind == "op" and tok.value == ",":
@@ -186,15 +187,18 @@ class Parser:
                 bindings.append(self.parse_binding())
             elif tok.kind == "kw" and tok.value == "let" and tok.col > 1:
                 # sequential binding on an indented continuation line
-                if tok.line <= start.line:
-                    self.err("'let' must be followed by 'in' here (sequential "
-                             "'let' bindings must start on a new indented line)")
                 self.next()
                 bindings.append(self.parse_binding())
-            else:
+            elif tok.kind == "kw" and tok.value == "in":
+                self.next()
+                body = self.parse_expr()
                 break
-        self.expect_kw("in")
-        body = self.parse_expr()
+            else:
+                # implicit 'in': the body begins here.  (Expressions are
+                # greedy across lines, so operator continuations belong to
+                # the binding and never reach this branch.)
+                body = self.parse_expr()
+                break
         return LetExpr(bindings, body, start.line, start.col)
 
     def parse_binding(self):

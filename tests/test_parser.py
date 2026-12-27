@@ -71,8 +71,16 @@ main =
     assert out == "2\n"
 
 
-def test_let_requires_in():
-    run_fail('fn f(x) =\n  let a = x\nlet g = 2', "'in'")
+def test_let_implicit_body():
+    # sequential bindings may be followed by the body without 'in'
+    out, _, _, _ = run_src("fn f(x) =\n  let a = x\n  a + 1\n\nmain = io.print(show(f(2)))")
+    assert out == "3\n"
+    out, _, _, _ = run_src("main = io.print(show(let a = 1\n  a + 1))")
+    assert out == "2\n"
+    # a col-1 'let' after a complete binding starts a new definition,
+    # so an unfinished let-expression still errors
+    run_fail('fn f(x) =\n  let a = x\nlet g = 2', "expected")
+    run_fail("main = let a = 1 let b = 2", "expected")
 
 
 def test_div_mod_both_forms():
