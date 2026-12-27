@@ -18,9 +18,10 @@ COMP = {
 
 def main():
     text = sys.stdin.read()
+    lines = text.split("\n") if text else []  # splitLines("") == []
     sections = []
     cur = None
-    for line in text.split("\n"):
+    for line in lines:
         if line.startswith(">"):
             if cur is not None:
                 sections.append(cur)

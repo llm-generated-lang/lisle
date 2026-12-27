@@ -1,0 +1,50 @@
+-- reverse-complement.lisle — Computer Language Benchmarks Game.
+--
+-- Reads FASTA from stdin: header lines (starting with ">") pass through
+-- unchanged; each sequence section is concatenated, reverse-complemented
+-- (IUB complement table: A<->T, C<->G, B<->V, D<->H, R<->Y, K<->M, with
+-- N, S, W self-complementary) and re-wrapped at 60 characters.  The
+-- complement is a lookup record; the reversal is an explicit `rev` over
+-- the section's characters before the map, and the wrapping re-slices
+-- the reversed string in 60-character chunks.
+
+let compTable =
+  {A = "T", T = "A", C = "G", G = "C",
+   B = "V", V = "B", D = "H", H = "D",
+   N = "N", R = "Y", Y = "R", K = "M", M = "K",
+   S = "S", W = "W"}
+
+fn compChar(c) = get(compTable, c, c)
+
+fn revcomp(s) = join(map(compChar, rev(chars(s))), "")
+
+-- Group the input into {header, body} sections: a header line starts a
+-- new section; every other line joins the open section's body.
+fn sectionStep(st, line) =
+  pick(startsWith(line, ">"),
+       {sections = pick(st.open,
+                        st.sections + [{header = st.header, body = st.body}],
+                        st.sections),
+        header = line, body = [], open = true},
+       {sections = st.sections, header = st.header,
+        body = st.body + [line], open = true})
+
+fn splitSections(lines) =
+  let st = fold(sectionStep,
+                {sections = [], header = "", body = [], open = false}, lines)
+  in st.sections + pick(st.open, [{header = st.header, body = st.body}], [])
+
+fn wrap60(s) =
+  mapI(fn(_, j) => sub(s, j * 60, j * 60 + 60), range(0, div(len(s) + 59, 60)))
+
+fn renderSection(sec) =
+  let rc = revcomp(join(sec.body, ""))
+  in [sec.header] + wrap60(rc)
+
+fn revcompOutput(text) =
+  let out = concat(map(renderSection, splitSections(splitLines(text))))
+  in pick(len(out) == 0, "", join(out, "\n") + "\n")
+
+main =
+  io.bind(io.readStdin(), fn(r) =>
+       io.write(revcompOutput(unwrapOr(r, ""))))

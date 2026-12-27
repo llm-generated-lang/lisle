@@ -67,7 +67,7 @@ fn altsOf(pat) = map(parseAlt, split(pat, "|"))
 
 fn atomMatches(atom, c) =
   pick(atom.kind == 1,
-       pick(atom.neg, not elem(c, atom.chars), elem(c, atom.chars)),
+       pick(atom.neg, not contains(atom.chars, c), contains(atom.chars, c)),
        c == atom.ch)
 
 -- Do the atoms match the text starting exactly at pos?
