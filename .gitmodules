@@ -1,12 +1,12 @@
 [submodule "subprojects/compiler"]
 	path = subprojects/compiler
-	url = ./subprojects/compiler
+	url = https://github.com/llm-generated-lang/throstle.git
 [submodule "subprojects/editor"]
 	path = subprojects/editor
-	url = ./subprojects/editor
+	url = https://github.com/llm-generated-lang/weftline.git
 [submodule "subprojects/compressor"]
 	path = subprojects/compressor
-	url = ./subprojects/compressor
+	url = https://github.com/llm-generated-lang/feltmill.git
 [submodule "subprojects/build"]
 	path = subprojects/build
-	url = ./subprojects/build
+	url = https://github.com/llm-generated-lang/warpbeam.git
