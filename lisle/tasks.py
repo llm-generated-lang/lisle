@@ -347,8 +347,8 @@ def run_session(step, init, out):
         cols, rows = shutil.get_terminal_size((80, 24))
         ev0 = {"kind": "start", "w": cols, "h": rows}
         state = _step_once(step, state, ev0, out)
-        if state is None:
-            return UNIT
+        if isinstance(state, Task):
+            return state
         if is_tty:
             decoder = _KeyDecoder()
             while True:
@@ -367,16 +367,16 @@ def run_session(step, init, out):
                         data = b""
                     if not data:
                         state = _step_once(step, state, {"kind": "eof"}, out)
-                        return UNIT if state is None else state
+                        return state
                     events = []
                     decoder.feed(data, events.append)
                     for ev in events:
                         state = _step_once(step, state, ev, out)
-                        if state is None:
-                            return UNIT
+                        if isinstance(state, Task):
+                            return state
         else:
             state = _step_once(step, state, {"kind": "eof"}, out)
-        return UNIT if state is None else state
+        return state
     finally:
         finish()
         if old_winch is not None:
@@ -402,6 +402,4 @@ def _step_once(step, state, ev, out):
     if o:
         out.write(o)
         out.flush()
-    if r.fields["stop"]:
-        return None
     return r.fields["state"]
